@@ -1,5 +1,8 @@
 # Changelog
 
+## v4.1.2 - ?
+
+
 ## v4.1.1 - 2026-11-30
 
 - A compile with the project fixture raises a `pytest_inmanta.requires_cycle.DependencyCycleException` when the requires relationships of the resources contain a cycle, also for versions of inmanta-core that only check for cycles on the server.
