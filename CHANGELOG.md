@@ -10,7 +10,7 @@
 
 - Remove `--install-mode`, `--module-repo`, `--use-module-in-place`, `INMANTA_INSTALL_MODE`, `INMANTA_MODULE_REPO` and `INMANTA_USE_MODULE_IN_PLACE` from your test setup: the options are rejected and the environment variables are ignored, with a warning. Use `--pip-pre` to allow pre-releases and `--pip-index-url` to set package indexes.
 
-## v4.1.1 - ?
+## v4.1.1 - 2026-11-30
 
 - A compile with the project fixture raises a `pytest_inmanta.requires_cycle.DependencyCycleException` when the requires relationships of the resources contain a cycle, also for versions of inmanta-core that only check for cycles on the server.
 - Describe where the documentation of this repo goes in the product documentation.
