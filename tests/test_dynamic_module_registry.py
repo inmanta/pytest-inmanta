@@ -22,6 +22,7 @@ import logging
 import os
 import pathlib
 import shutil
+import subprocess
 import sys
 import typing
 
@@ -32,29 +33,30 @@ from pytest_inmanta import dynamic_modules
 
 
 @pytest.fixture
-def finder(
+def registry(
     monkeypatch: pytest.MonkeyPatch,
-) -> typing.Iterator[dynamic_modules.DynamicModuleFinder]:
+) -> typing.Iterator[dynamic_modules.DynamicModules]:
     """
-    A fresh finder whose changes to sys.meta_path and sys.modules are undone after the test.
+    A fresh registry whose changes to sys.path, PYTHONPATH and sys.modules are undone after the test.
     """
-    monkeypatch.setattr(sys, "meta_path", list(sys.meta_path))
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    monkeypatch.delenv("PYTHONPATH", raising=False)
     modules_before = set(sys.modules)
-    yield dynamic_modules.DynamicModuleFinder()
+    yield dynamic_modules.DynamicModules()
     for name in set(sys.modules) - modules_before:
         if name.startswith("inmanta_plugins."):
             del sys.modules[name]
 
 
 def create_module(
-    finder: dynamic_modules.DynamicModuleFinder,
+    registry: dynamic_modules.DynamicModules,
     project_dir: pathlib.Path,
     name: str,
 ) -> pathlib.Path:
     module_dir = project_dir / "libs" / name
     module_dir.parent.mkdir(parents=True, exist_ok=True)
     dynamic_modules.write_module(str(module_dir), name, "", "X = 1")
-    finder.install(name, str(module_dir))
+    registry.install(name, str(module_dir))
     return module_dir
 
 
@@ -67,12 +69,12 @@ def is_importable(name: str) -> bool:
     return True
 
 
-def test_module_is_importable_from_its_tree(finder, tmp_path) -> None:
+def test_module_is_importable_from_its_tree(registry, tmp_path) -> None:
     """
     A dynamic module's plugin package and its submodules are imported from its tree in libs/, without installing it.
     """
-    finder.use_project(str(tmp_path / "project"))
-    module_dir = create_module(finder, tmp_path / "project", "dynimport")
+    registry.use_project(str(tmp_path / "project"))
+    module_dir = create_module(registry, tmp_path / "project", "dynimport")
     (module_dir / "inmanta_plugins" / "dynimport" / "sub.py").write_text("Y = 2")
 
     assert is_importable("dynimport")
@@ -85,64 +87,64 @@ def test_module_is_importable_from_its_tree(finder, tmp_path) -> None:
         importlib.metadata.distribution("inmanta-module-dynimport")
 
 
-def test_project_change_drops_other_projects_modules(finder, tmp_path) -> None:
+def test_project_change_drops_other_projects_modules(registry, tmp_path) -> None:
     """
     Switching to another test project drops the dynamic modules of the previous one.
     """
     project1 = tmp_path / "project1"
-    finder.use_project(str(project1))
-    create_module(finder, project1, "dynproject")
+    registry.use_project(str(project1))
+    create_module(registry, project1, "dynproject")
     assert is_importable("dynproject")
 
     project2 = tmp_path / "project2"
-    finder.use_project(str(project2))
+    registry.use_project(str(project2))
     # The previous project's tree is still on disk, but its module is no longer visible
     assert (project1 / "libs" / "dynproject").is_dir()
     assert not is_importable("dynproject")
 
-    create_module(finder, project2, "dynproject")
+    create_module(registry, project2, "dynproject")
     assert is_importable("dynproject")
 
 
-def test_removed_module_is_not_importable(finder, tmp_path) -> None:
+def test_removed_module_is_not_importable(registry, tmp_path) -> None:
     """
     A dynamic module whose tree was removed can't be imported, and prune drops it.
     """
-    finder.use_project(str(tmp_path / "project"))
-    module_dir = create_module(finder, tmp_path / "project", "dynprune")
+    registry.use_project(str(tmp_path / "project"))
+    module_dir = create_module(registry, tmp_path / "project", "dynprune")
     shutil.rmtree(module_dir)
     assert not is_importable("dynprune")
 
-    finder.prune()
-    create_module(finder, tmp_path / "project", "dynprune")
+    registry.prune()
+    create_module(registry, tmp_path / "project", "dynprune")
     assert is_importable("dynprune")
 
 
-def test_finder_returns_to_meta_path(finder, tmp_path) -> None:
+def test_path_entry_returns_after_reset(registry, tmp_path) -> None:
     """
-    The finder puts itself back at the front of sys.meta_path if something removed it.
+    prune puts a module's entry back at the front of sys.path if something removed it.
     """
-    finder.use_project(str(tmp_path / "project"))
-    create_module(finder, tmp_path / "project", "dynmetapath")
-    sys.meta_path.remove(finder)
-    assert not is_importable("dynmetapath")
+    registry.use_project(str(tmp_path / "project"))
+    module_dir = create_module(registry, tmp_path / "project", "dynsyspath")
+    sys.path.remove(str(module_dir))
+    assert not is_importable("dynsyspath")
 
-    finder.prune()
-    assert sys.meta_path[0] is finder
-    assert is_importable("dynmetapath")
+    registry.prune()
+    assert sys.path[0] == str(module_dir)
+    assert is_importable("dynsyspath")
 
 
-def test_installed_module_name_is_refused(finder, tmp_path) -> None:
+def test_installed_module_name_is_refused(registry, tmp_path) -> None:
     """
     A dynamic module can't take the name of an installed module.
     """
     # std is a dependency of pytest-inmanta
     importlib.metadata.distribution("inmanta-module-std")
-    finder.use_project(str(tmp_path / "project"))
+    registry.use_project(str(tmp_path / "project"))
     with pytest.raises(
         Exception, match="can't share its name with an installed module"
     ):
-        create_module(finder, tmp_path / "project", "std")
+        create_module(registry, tmp_path / "project", "std")
 
 
 def test_module_name_with_underscore(tmp_path) -> None:
@@ -157,12 +159,12 @@ def test_module_name_with_underscore(tmp_path) -> None:
     assert loaded.name == "dyn_underscore"
 
 
-def test_rewritten_plugin_file_is_reloaded(finder, tmp_path) -> None:
+def test_rewritten_plugin_file_is_reloaded(registry, tmp_path) -> None:
     """
     A plugin file rewritten with the same size and modification time is loaded again from source after prune.
     """
-    finder.use_project(str(tmp_path / "project"))
-    module_dir = create_module(finder, tmp_path / "project", "dynrewrite")
+    registry.use_project(str(tmp_path / "project"))
+    module_dir = create_module(registry, tmp_path / "project", "dynrewrite")
     assert importlib.import_module("inmanta_plugins.dynrewrite").X == 1
 
     init = module_dir / "inmanta_plugins" / "dynrewrite" / "__init__.py"
@@ -171,17 +173,17 @@ def test_rewritten_plugin_file_is_reloaded(finder, tmp_path) -> None:
     os.utime(init, ns=(stat.st_atime_ns, stat.st_mtime_ns))
     del sys.modules["inmanta_plugins.dynrewrite"]
 
-    finder.prune()
+    registry.prune()
     assert importlib.import_module("inmanta_plugins.dynrewrite").X == 2
 
 
-def test_v1_and_v2_warning_filter(finder, tmp_path) -> None:
+def test_v1_and_v2_warning_filter(registry, tmp_path) -> None:
     """
     Core's warning that a module is installed as a V1 and a V2 module is dropped for dynamic modules only.
     """
-    finder.use_project(str(tmp_path / "project"))
-    create_module(finder, tmp_path / "project", "dynwarning")
-    log_filter = dynamic_modules.V1AndV2WarningFilter(finder)
+    registry.use_project(str(tmp_path / "project"))
+    create_module(registry, tmp_path / "project", "dynwarning")
+    log_filter = dynamic_modules.V1AndV2WarningFilter(registry)
 
     def get_record(name: str) -> logging.LogRecord:
         return logging.LogRecord(
@@ -196,3 +198,31 @@ def test_v1_and_v2_warning_filter(finder, tmp_path) -> None:
 
     assert not log_filter.filter(get_record("dynwarning"))
     assert log_filter.filter(get_record("othermodule"))
+
+
+def is_importable_in_subprocess(name: str) -> bool:
+    result = subprocess.run(
+        [sys.executable, "-c", f"import inmanta_plugins.{name}"],
+        capture_output=True,
+    )
+    return result.returncode == 0
+
+
+def test_module_is_importable_in_subprocess(registry, tmp_path, monkeypatch) -> None:
+    """
+    A child process, such as a compile on a server started by the test, imports a dynamic module through PYTHONPATH. The
+    PYTHONPATH entries that were already set are kept.
+    """
+    monkeypatch.setenv("PYTHONPATH", str(tmp_path / "other"))
+    project1 = tmp_path / "project1"
+    registry.use_project(str(project1))
+    module_dir = create_module(registry, project1, "dynsubprocess")
+    assert is_importable_in_subprocess("dynsubprocess")
+    assert os.environ["PYTHONPATH"].split(os.pathsep) == [
+        str(module_dir),
+        str(tmp_path / "other"),
+    ]
+
+    registry.use_project(str(tmp_path / "project2"))
+    assert not is_importable_in_subprocess("dynsubprocess")
+    assert os.environ["PYTHONPATH"] == str(tmp_path / "other")

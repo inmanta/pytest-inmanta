@@ -903,7 +903,7 @@ class Project:
         )
         self._should_load_plugins: typing.Optional[bool] = load_plugins
         self._plugins: typing.Optional[typing.Dict[str, FunctionType]] = None
-        dynamic_modules.FINDER.use_project(project_dir)
+        dynamic_modules.DYNAMIC_MODULES.use_project(project_dir)
         self._load()
         self._capsys: typing.Optional["CaptureFixture"] = None
         self.ctx: typing.Optional[HandlerContext] = None
@@ -960,7 +960,7 @@ class Project:
         with open(os.path.join(self._test_project_dir, "main.cf"), "w+") as fd:
             fd.write(model)
 
-        dynamic_modules.FINDER.prune()
+        dynamic_modules.DYNAMIC_MODULES.prune()
 
         signature_init: inspect.Signature = inspect.Signature.from_callable(
             module.Project.__init__
@@ -1320,7 +1320,7 @@ class Project:
     def create_module(self, name: str, initcf: str = "", initpy: str = "") -> None:
         module_dir = os.path.join(self._test_project_dir, "libs", name)
         dynamic_modules.write_module(module_dir, name, initcf, initpy)
-        dynamic_modules.FINDER.install(name, module_dir)
+        dynamic_modules.DYNAMIC_MODULES.install(name, module_dir)
         ProjectLoader.register_dynamic_module(name)
 
     def _load(self) -> None:

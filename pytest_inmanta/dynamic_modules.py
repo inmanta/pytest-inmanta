@@ -18,10 +18,12 @@ Contact: code@inmanta.com
 Dynamic test modules: V2 module trees written by the tests themselves, made visible to the compiler as editable modules
 without installing them.
 
-A finder at the front of ``sys.meta_path`` resolves ``inmanta_plugins.<name>`` to the plugin package of the module's tree,
-``<source dir>/inmanta_plugins/<name>``. That is all core needs to load an editable V2 module: it takes the source root two
-levels up from the package's ``__init__.py``, next to ``setup.cfg``, and reads the version from ``setup.cfg``. Nothing is
-written into the venv, so there is nothing to clean up and test runs that share a venv don't see each other's modules.
+The source root of each module is on ``sys.path``, and on ``PYTHONPATH`` for the processes the tests start, such as a
+compile on a server. This makes ``<source dir>/inmanta_plugins/<name>`` a portion of the ``inmanta_plugins`` namespace
+package, the same way an editable install does. That is all core needs to load an editable V2 module: it takes the source
+root two levels up from the package's ``__init__.py``, next to ``setup.cfg``, and reads the version from ``setup.cfg``.
+Nothing is written into the venv, so there is nothing to clean up and test runs that share a venv don't see each other's
+modules.
 
 A module is dropped when the test project changes or its source directory is removed.
 
@@ -29,16 +31,13 @@ The trees live in the project's ``libs/`` directory, which is also where core lo
 compile that such a module is installed both as a V1 and a V2 module. That warning is dropped for dynamic modules.
 """
 
-import importlib.abc
-import importlib.machinery
+import importlib
 import importlib.metadata
-import importlib.util
 import logging
 import os
 import pathlib
 import shutil
 import sys
-import types
 import typing
 from collections import abc
 
@@ -114,25 +113,17 @@ def v1_to_v2_subdir(name: str, v1_subdir: str) -> str:
     return v1_subdir
 
 
-class DynamicModuleFinder(importlib.abc.MetaPathFinder):
+class DynamicModules:
     """
-    Finds the plugin packages of dynamic modules.
-
-    It only answers for the top-level package ``inmanta_plugins.<name>`` of a registered module. That package's
-    ``__path__`` is its directory, so Python's own path finder handles its submodules.
-
-    One instance serves the whole process.
+    The dynamic modules of the current test project. One instance serves the whole process.
     """
 
     def __init__(self) -> None:
         self._project_dir: typing.Optional[str] = None
         # module name -> source dir
         self._sources: dict[str, str] = {}
-
-    def _ensure_on_meta_path(self) -> None:
-        # Something that restores sys.meta_path from a snapshot can drop this finder
-        if self not in sys.meta_path:
-            sys.meta_path.insert(0, self)
+        # The sys.path and PYTHONPATH entries of the registered modules
+        self._path_entries: list[str] = []
 
     def install(self, name: str, source_dir: str) -> None:
         """
@@ -156,7 +147,7 @@ class DynamicModuleFinder(importlib.abc.MetaPathFinder):
                     f"Module {name} is already installed. A dynamic test module can't share its name with an installed module."
                 )
             self._sources[name] = source_dir
-        self._ensure_on_meta_path()
+        self._update_paths()
 
     def use_project(self, project_dir: str) -> None:
         """
@@ -171,6 +162,7 @@ class DynamicModuleFinder(importlib.abc.MetaPathFinder):
         for name, source_dir in list(self._sources.items()):
             if not source_dir.startswith(project_dir + os.sep):
                 del self._sources[name]
+        self._update_paths()
 
     def is_dynamic(self, name: str) -> bool:
         """
@@ -182,7 +174,8 @@ class DynamicModuleFinder(importlib.abc.MetaPathFinder):
 
     def prune(self) -> None:
         """
-        Prepare the dynamic modules for a compile. Drop every dynamic module whose source directory no longer exists.
+        Prepare the dynamic modules for a compile. Drop every dynamic module whose source directory no longer exists, and
+        put the source roots of the other ones back on sys.path and PYTHONPATH if something removed them.
 
         Remove the bytecode of the other ones. Python checks cached bytecode only against the size of the source file and
         its modification time, rounded down to the second. A test that rewrites a plugin file in the same second as the
@@ -200,31 +193,39 @@ class DynamicModuleFinder(importlib.abc.MetaPathFinder):
                     shutil.rmtree(
                         os.path.join(dirpath, "__pycache__"), ignore_errors=True
                     )
-        # Python caches directory listings: make sure plugin files added since the previous compile are found
-        importlib.invalidate_caches()
-        self._ensure_on_meta_path()
+        self._update_paths()
 
-    def find_spec(
-        self,
-        fullname: str,
-        path: typing.Optional[abc.Sequence[str]],
-        target: typing.Optional[types.ModuleType] = None,
-    ) -> typing.Optional[importlib.machinery.ModuleSpec]:
-        prefix = f"{const.PLUGINS_PACKAGE}."
-        if not fullname.startswith(prefix):
-            return None
-        name = fullname[len(prefix) :]
-        source_dir: typing.Optional[str] = self._sources.get(name)
-        if source_dir is None:
-            return None
-        package_dir = os.path.join(source_dir, const.PLUGINS_PACKAGE, name)
-        init = os.path.join(package_dir, "__init__.py")
-        if not os.path.isfile(init):
-            return None
-        # A standard spec: core treats a module whose package is loaded by its V1 loader as a V1 module
-        return importlib.util.spec_from_file_location(
-            fullname, init, submodule_search_locations=[package_dir]
+    def _update_paths(self) -> None:
+        """
+        Put the source root of every registered module at the front of sys.path and PYTHONPATH, and remove the entries of
+        modules that were dropped. Something that restores sys.path or PYTHONPATH from a snapshot can drop the entries:
+        prune calls this before every compile to put them back.
+        """
+        entries: list[str] = sorted(self._sources.values())
+
+        def update(current: abc.Sequence[str]) -> list[str]:
+            return [
+                *entries,
+                *(
+                    entry
+                    for entry in current
+                    if entry not in self._path_entries and entry not in entries
+                ),
+            ]
+
+        # Change the list in place: other code may hold a reference to sys.path
+        sys.path[:] = update(sys.path)
+        current_pythonpath: str = os.environ.get("PYTHONPATH", "")
+        pythonpath: list[str] = update(
+            current_pythonpath.split(os.pathsep) if current_pythonpath else []
         )
+        if pythonpath:
+            os.environ["PYTHONPATH"] = os.pathsep.join(pythonpath)
+        else:
+            os.environ.pop("PYTHONPATH", None)
+        self._path_entries = entries
+        # Python caches directory listings: make sure new modules and plugin files are found
+        importlib.invalidate_caches()
 
 
 class V1AndV2WarningFilter(logging.Filter):
@@ -232,9 +233,9 @@ class V1AndV2WarningFilter(logging.Filter):
     Drops core's warning that a module is installed both as a V1 and a V2 module, when that module is a dynamic module.
     """
 
-    def __init__(self, finder: DynamicModuleFinder) -> None:
+    def __init__(self, dynamic_modules: DynamicModules) -> None:
         super().__init__()
-        self._finder = finder
+        self._dynamic_modules = dynamic_modules
 
     def filter(self, record: logging.LogRecord) -> bool:
         if (
@@ -243,8 +244,8 @@ class V1AndV2WarningFilter(logging.Filter):
             or len(record.args) != 1
         ):
             return True
-        return not self._finder.is_dynamic(str(record.args[0]))
+        return not self._dynamic_modules.is_dynamic(str(record.args[0]))
 
 
-FINDER = DynamicModuleFinder()
-logging.getLogger(module.__name__).addFilter(V1AndV2WarningFilter(FINDER))
+DYNAMIC_MODULES = DynamicModules()
+logging.getLogger(module.__name__).addFilter(V1AndV2WarningFilter(DYNAMIC_MODULES))
