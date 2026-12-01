@@ -204,9 +204,10 @@ class DynamicModuleRegistry:
         prune puts them back, but a compile that doesn't go through Project.compile, such as a compile on a server, sees
         them as they are at that moment.
 
-        The entries go last so that a file at the root of a module's tree can't shadow another module. The plugin package
-        is found in any position: ``inmanta_plugins`` is a namespace package, made of the ``inmanta_plugins`` directories
-        of every entry.
+        In the test process the entries go last, so a file at the root of a module's tree can't shadow another module. In
+        a child process, Python puts the PYTHONPATH entries before the standard library; write_module puts no Python files
+        at the root of a tree. The plugin package is found in any position: ``inmanta_plugins`` is a namespace package,
+        made of the ``inmanta_plugins`` directories of every entry.
         """
         entries: list[str] = sorted(self._sources.values())
 
