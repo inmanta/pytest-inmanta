@@ -35,21 +35,21 @@ from pytest_inmanta import dynamic_modules
 @pytest.fixture
 def registry(
     monkeypatch: pytest.MonkeyPatch,
-) -> typing.Iterator[dynamic_modules.DynamicModules]:
+) -> typing.Iterator[dynamic_modules.DynamicModuleRegistry]:
     """
     A fresh registry whose changes to sys.path, PYTHONPATH and sys.modules are undone after the test.
     """
     monkeypatch.setattr(sys, "path", list(sys.path))
     monkeypatch.delenv("PYTHONPATH", raising=False)
     modules_before = set(sys.modules)
-    yield dynamic_modules.DynamicModules()
+    yield dynamic_modules.DynamicModuleRegistry()
     for name in set(sys.modules) - modules_before:
         if name.startswith("inmanta_plugins."):
             del sys.modules[name]
 
 
 def create_module(
-    registry: dynamic_modules.DynamicModules,
+    registry: dynamic_modules.DynamicModuleRegistry,
     project_dir: pathlib.Path,
     name: str,
 ) -> pathlib.Path:

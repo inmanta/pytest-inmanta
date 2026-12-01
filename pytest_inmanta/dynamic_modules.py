@@ -113,7 +113,7 @@ def v1_to_v2_subdir(name: str, v1_subdir: str) -> str:
     return v1_subdir
 
 
-class DynamicModules:
+class DynamicModuleRegistry:
     """
     The dynamic modules of the current test project. Keeps the source root of each module on sys.path and PYTHONPATH. One
     instance serves the whole process.
@@ -240,9 +240,9 @@ class V1AndV2WarningFilter(logging.Filter):
     Drops core's warning that a module is installed both as a V1 and a V2 module, when that module is a dynamic module.
     """
 
-    def __init__(self, dynamic_modules: DynamicModules) -> None:
+    def __init__(self, registry: DynamicModuleRegistry) -> None:
         super().__init__()
-        self._dynamic_modules = dynamic_modules
+        self._registry = registry
 
     def filter(self, record: logging.LogRecord) -> bool:
         if (
@@ -251,8 +251,8 @@ class V1AndV2WarningFilter(logging.Filter):
             or len(record.args) != 1
         ):
             return True
-        return not self._dynamic_modules.is_dynamic(str(record.args[0]))
+        return not self._registry.is_dynamic(str(record.args[0]))
 
 
-DYNAMIC_MODULES = DynamicModules()
-logging.getLogger(module.__name__).addFilter(V1AndV2WarningFilter(DYNAMIC_MODULES))
+REGISTRY = DynamicModuleRegistry()
+logging.getLogger(module.__name__).addFilter(V1AndV2WarningFilter(REGISTRY))
