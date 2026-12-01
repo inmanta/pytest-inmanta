@@ -18,6 +18,7 @@ Contact: code@inmanta.com
 
 import importlib
 import importlib.metadata
+import importlib.util
 import logging
 import os
 import pathlib
@@ -79,7 +80,9 @@ def test_module_is_importable_from_its_tree(registry, tmp_path) -> None:
 
     assert is_importable("dynimport")
     plugin_package = sys.modules["inmanta_plugins.dynimport"]
-    assert plugin_package.__file__ == str(
+    # Imported through the symlink in the links directory
+    assert plugin_package.__file__ is not None
+    assert os.path.realpath(plugin_package.__file__) == os.path.realpath(
         module_dir / "inmanta_plugins" / "dynimport" / "__init__.py"
     )
     assert importlib.import_module("inmanta_plugins.dynimport.sub").Y == 2
@@ -120,18 +123,55 @@ def test_removed_module_is_not_importable(registry, tmp_path) -> None:
     assert is_importable("dynprune")
 
 
+def links_entry(project_dir: pathlib.Path) -> str:
+    return os.path.join(os.path.realpath(project_dir), dynamic_modules.LINKS_DIR)
+
+
 def test_path_entry_returns_after_reset(registry, tmp_path) -> None:
     """
-    prune puts a module's entry back on sys.path if something removed it.
+    prune puts the links directory back on sys.path if something removed it.
     """
     registry.use_project(str(tmp_path / "project"))
-    module_dir = create_module(registry, tmp_path / "project", "dynsyspath")
-    sys.path.remove(os.path.realpath(module_dir))
+    create_module(registry, tmp_path / "project", "dynsyspath")
+    sys.path.remove(links_entry(tmp_path / "project"))
     assert not is_importable("dynsyspath")
 
     registry.prune()
-    assert sys.path[-1] == os.path.realpath(module_dir)
+    assert sys.path[-1] == links_entry(tmp_path / "project")
     assert is_importable("dynsyspath")
+
+
+def test_only_plugin_packages_are_importable(registry, tmp_path) -> None:
+    """
+    Of a dynamic module's tree, only its plugin package is importable: not the other directories or files at its root.
+    """
+    registry.use_project(str(tmp_path / "project"))
+    module_dir = create_module(registry, tmp_path / "project", "dynonly")
+    (module_dir / "dynonlystray.py").write_text("")
+    (module_dir / "dynonlydir").mkdir()
+    importlib.invalidate_caches()
+
+    assert is_importable("dynonly")
+    assert importlib.util.find_spec("dynonlystray") is None
+    assert importlib.util.find_spec("dynonlydir") is None
+    # Other directories with these names may exist on sys.path, but none in the module's tree
+    for name in ("model", "templates", "files"):
+        spec = importlib.util.find_spec(name)
+        locations = [] if spec is None else list(spec.submodule_search_locations or [])
+        assert not any(
+            location.startswith(os.path.realpath(module_dir)) for location in locations
+        ), name
+
+
+def test_install_needs_a_project(registry, tmp_path) -> None:
+    """
+    A dynamic module can only be registered for a test project.
+    """
+    module_dir = tmp_path / "libs" / "dynnoproject"
+    module_dir.parent.mkdir(parents=True)
+    dynamic_modules.write_module(str(module_dir), "dynnoproject", "", "")
+    with pytest.raises(Exception, match="no test project"):
+        registry.install("dynnoproject", str(module_dir))
 
 
 def test_installed_module_name_is_refused(registry, tmp_path) -> None:
@@ -216,13 +256,17 @@ def test_module_is_importable_in_subprocess(registry, tmp_path, monkeypatch) -> 
     monkeypatch.setenv("PYTHONPATH", str(tmp_path / "other"))
     project1 = tmp_path / "project1"
     registry.use_project(str(project1))
-    module_dir = create_module(registry, project1, "dynsubprocess")
+    create_module(registry, project1, "dynsubprocess")
     assert is_importable_in_subprocess("dynsubprocess")
     assert os.environ["PYTHONPATH"].split(os.pathsep) == [
         str(tmp_path / "other"),
-        os.path.realpath(module_dir),
+        links_entry(project1),
     ]
 
-    registry.use_project(str(tmp_path / "project2"))
+    project2 = tmp_path / "project2"
+    registry.use_project(str(project2))
     assert not is_importable_in_subprocess("dynsubprocess")
-    assert os.environ["PYTHONPATH"] == str(tmp_path / "other")
+    assert os.environ["PYTHONPATH"].split(os.pathsep) == [
+        str(tmp_path / "other"),
+        links_entry(project2),
+    ]

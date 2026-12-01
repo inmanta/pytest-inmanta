@@ -18,12 +18,13 @@ Contact: code@inmanta.com
 Dynamic test modules: V2 module trees written by the tests themselves, made visible to the compiler as editable modules
 without installing them.
 
-The source root of each module is on ``sys.path``, and on ``PYTHONPATH`` for the processes the tests start, such as a
-compile on a server. This makes ``<source dir>/inmanta_plugins/<name>`` a portion of the ``inmanta_plugins`` namespace
-package, the same way an editable install does. That is all core needs to load an editable V2 module: it takes the source
-root two levels up from the package's ``__init__.py``, next to ``setup.cfg``, and reads the version from ``setup.cfg``.
-Nothing is written into the venv, so there is nothing to clean up and test runs that share a venv don't see each other's
-modules.
+The test project's ``.dynamic_modules/inmanta_plugins/`` directory holds a symlink to the plugin package of each module,
+``<source dir>/inmanta_plugins/<name>``. ``.dynamic_modules`` is on ``sys.path``, and on ``PYTHONPATH`` for the processes
+the tests start, such as a compile on a server. This makes the plugin packages, and nothing else, importable as
+``inmanta_plugins.<name>``. That is all core needs to load an editable V2 module: it resolves the symlinks, takes the
+source root two levels up from the package's ``__init__.py``, next to ``setup.cfg``, and reads the version from
+``setup.cfg``. Nothing is written into the venv, so there is nothing to clean up and test runs that share a venv don't see
+each other's modules.
 
 A module is dropped when the test project changes or its source directory is removed.
 
@@ -44,6 +45,9 @@ from collections import abc
 from inmanta import const, module
 
 DYNAMIC_MODULE_VERSION = "0.1.0"
+
+# The directory of the test project that holds the symlinks to the plugin packages of the dynamic modules
+LINKS_DIR = ".dynamic_modules"
 
 # Logged by core's inmanta.module when a module is found both in libs/ and as an installed V2 module
 V1_AND_V2_WARNING = (
@@ -115,16 +119,16 @@ def v1_to_v2_subdir(name: str, v1_subdir: str) -> str:
 
 class DynamicModuleRegistry:
     """
-    The dynamic modules of the current test project. Keeps the source root of each module on sys.path and PYTHONPATH. One
-    instance serves the whole process.
+    The dynamic modules of the current test project. Keeps a symlink to the plugin package of each module in the project's
+    links directory, and that directory on sys.path and PYTHONPATH. One instance serves the whole process.
     """
 
     def __init__(self) -> None:
         self._project_dir: typing.Optional[str] = None
         # module name -> source dir
         self._sources: dict[str, str] = {}
-        # The sys.path and PYTHONPATH entries of the registered modules
-        self._path_entries: list[str] = []
+        # The links directory this registry put on sys.path and PYTHONPATH
+        self._path_entry: typing.Optional[str] = None
 
     def install(self, name: str, source_dir: str) -> None:
         """
@@ -133,8 +137,12 @@ class DynamicModuleRegistry:
 
         :param name: The name of the module.
         :param source_dir: The root directory of the module's tree, as written by `write_module`.
-        :raises Exception: A module with this name is installed in the venv.
+        :raises Exception: No test project was set with `use_project`, or a module with this name is installed in the venv.
         """
+        if self._project_dir is None:
+            raise Exception(
+                f"Can't register dynamic module {name}: no test project. Call use_project first."
+            )
         source_dir = os.path.realpath(source_dir)
         if self._sources.get(name) != source_dir:
             try:
@@ -148,7 +156,7 @@ class DynamicModuleRegistry:
                     f"Module {name} is already installed. A dynamic test module can't share its name with an installed module."
                 )
             self._sources[name] = source_dir
-        self._update_paths()
+        self._update()
 
     def use_project(self, project_dir: str) -> None:
         """
@@ -163,7 +171,7 @@ class DynamicModuleRegistry:
         for name, source_dir in list(self._sources.items()):
             if not source_dir.startswith(project_dir + os.sep):
                 del self._sources[name]
-        self._update_paths()
+        self._update()
 
     def is_dynamic(self, name: str) -> bool:
         """
@@ -176,8 +184,8 @@ class DynamicModuleRegistry:
     def prune(self) -> None:
         """
         Prepare the dynamic modules for a compile. Drop every dynamic module whose source directory no longer exists, and
-        put the source roots of the other ones back on sys.path and PYTHONPATH if something removed them. Project.compile
-        calls this before every compile.
+        put the links directory back on sys.path and PYTHONPATH if something removed it. Project.compile calls this before
+        every compile.
 
         Remove the bytecode of the other ones. Python checks cached bytecode only against the size of the source file and
         its modification time, rounded down to the second. A test that rewrites a plugin file in the same second as the
@@ -195,31 +203,42 @@ class DynamicModuleRegistry:
                     shutil.rmtree(
                         os.path.join(dirpath, "__pycache__"), ignore_errors=True
                     )
-        self._update_paths()
+        self._update()
 
-    def _update_paths(self) -> None:
+    def _update(self) -> None:
         """
-        Put the source root of every registered module at the end of sys.path and PYTHONPATH, and remove the entries of
-        modules that were dropped. Something that restores sys.path or PYTHONPATH from a snapshot can drop the entries.
-        prune puts them back, but a compile that doesn't go through Project.compile, such as a compile on a server, sees
-        them as they are at that moment.
+        Make the links directory of the current project hold a symlink to the plugin package of every registered module,
+        and nothing else. Put it on sys.path and PYTHONPATH in place of the links directory of a previous project.
 
-        In the test process the entries go last, so a file at the root of a module's tree can't shadow another module. In
-        a child process, Python puts the PYTHONPATH entries before the standard library; write_module puts no Python files
-        at the root of a tree. The plugin package is found in any position: ``inmanta_plugins`` is a namespace package,
-        made of the ``inmanta_plugins`` directories of every entry.
+        Something that restores sys.path or PYTHONPATH from a snapshot can drop the entry. prune puts it back, but a
+        compile that doesn't go through Project.compile, such as a compile on a server, sees it as it is at that moment.
         """
-        entries: list[str] = sorted(self._sources.values())
+        entry: typing.Optional[str] = None
+        if self._project_dir is not None:
+            entry = os.path.join(self._project_dir, LINKS_DIR)
+            links_dir = os.path.join(entry, const.PLUGINS_PACKAGE)
+            os.makedirs(links_dir, exist_ok=True)
+            # Relative targets keep the links valid when the project is copied, as pytest-inmanta-lsm does
+            targets: dict[str, str] = {
+                name: os.path.relpath(
+                    os.path.join(source_dir, const.PLUGINS_PACKAGE, name), links_dir
+                )
+                for name, source_dir in self._sources.items()
+            }
+            for name in os.listdir(links_dir):
+                link = os.path.join(links_dir, name)
+                if not os.path.islink(link) or os.readlink(link) != targets.get(name):
+                    os.unlink(link)
+            for name, target in targets.items():
+                link = os.path.join(links_dir, name)
+                if not os.path.islink(link):
+                    os.symlink(target, link, target_is_directory=True)
 
         def update(current: abc.Sequence[str]) -> list[str]:
-            return [
-                *(
-                    entry
-                    for entry in current
-                    if entry not in self._path_entries and entry not in entries
-                ),
-                *entries,
+            others: list[str] = [
+                e for e in current if e not in (self._path_entry, entry)
             ]
+            return others if entry is None else [*others, entry]
 
         # Change the list in place: other code may hold a reference to sys.path
         sys.path[:] = update(sys.path)
@@ -231,8 +250,8 @@ class DynamicModuleRegistry:
             os.environ["PYTHONPATH"] = os.pathsep.join(pythonpath)
         else:
             os.environ.pop("PYTHONPATH", None)
-        self._path_entries = entries
-        # Python caches directory listings: make sure new modules and plugin files are found
+        self._path_entry = entry
+        # Python caches directory listings: make sure new links and plugin files are found
         importlib.invalidate_caches()
 
 

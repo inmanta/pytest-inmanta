@@ -2,7 +2,7 @@
 
 ## v5.0.0 - ?
 
-- Create the modules of `Project.create_module`, including the `unittest` module, as V2 modules. They are loaded as editable modules from their tree in `libs/`, without installing them in the venv. Their trees are added to `sys.path` and `PYTHONPATH`, so a compile in a child process, such as a compile on a server started by the test, finds them too.
+- Create the modules of `Project.create_module`, including the `unittest` module, as V2 modules. They are loaded as editable modules from their tree in `libs/`, without installing them in the venv. Their plugin packages are linked from the `.dynamic_modules` directory of the test project, which is added to `sys.path` and `PYTHONPATH`, so a compile in a child process, such as a compile on a server started by the test, finds them too.
 
 ### Updating
 - A test that writes into the tree of a dynamic module directly must use the V2 layout: the plugins of module `<name>` live in `libs/<name>/inmanta_plugins/<name>/` instead of `libs/<name>/plugins/`. `Project.add_mock_file("plugins", ...)` maps to the new location.
