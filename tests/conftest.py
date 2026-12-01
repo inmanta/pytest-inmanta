@@ -28,7 +28,6 @@ import pytest
 
 import pytest_inmanta.plugin
 from inmanta import env, loader, plugins
-from pytest_inmanta import dynamic_modules
 
 # be careful not to import any core>=6 objects directly
 from pytest_inmanta.core import SUPPORTS_MODULES_V2
@@ -99,7 +98,7 @@ def deactive_venv():
 
 @pytest.fixture
 def copy_example_module(
-    testdir: pytest.Testdir, deactive_venv: None
+    testdir: pytest.Testdir, deactive_venv: None, monkeypatch: pytest.MonkeyPatch
 ) -> Callable[[str], None]:
     """
     Returns a function that copies the V2 module in the given directory of examples/ into the test directory and makes it
@@ -109,13 +108,12 @@ def copy_example_module(
     Install the module with pip instead for tests of how the plugin handles the installation of the module under test, such
     as the warning for a module that is not installed in editable mode. See test_basic_example_v2.py.
     """
-    # The global finder of the dynamic modules drops every module outside of the current test project, so the copy gets a
-    # finder of its own. The deactive_venv fixture removes it from sys.meta_path after the test.
-    finder = dynamic_modules.DynamicModuleFinder()
 
     def copy(example: str) -> None:
         testdir.copy_example(example)
-        finder.install(example, str(testdir.tmpdir))
+        # The root of the copy on sys.path makes its plugin package importable, as with an editable install. monkeypatch
+        # removes it after the test.
+        monkeypatch.syspath_prepend(str(testdir.tmpdir))
 
     return copy
 
