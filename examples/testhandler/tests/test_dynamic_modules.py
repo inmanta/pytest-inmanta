@@ -18,6 +18,8 @@ Contact: code@inmanta.com
 
 import logging
 import os
+import subprocess
+import sys
 
 from inmanta import module
 
@@ -84,3 +86,19 @@ def test_dynamic_module_is_editable_v2(project, caplog) -> None:
         os.path.join(unittest_dir, "inmanta_plugins", "unittest", "extra.py")
     )
     assert os.path.exists(os.path.join(unittest_dir, "templates", "t.j2"))
+
+
+def test_dynamic_module_compiles_in_child_process(project) -> None:
+    """
+    Verify that a compile in another process, such as a compile on a server started by the test, loads the dynamic modules
+    as V2 modules.
+    """
+    project.create_module("childcompile", "x = 1", "X = 0")
+    project.compile("import childcompile\nimport unittest")
+    result = subprocess.run(
+        [sys.executable, "-m", "inmanta.app", "compile"],
+        cwd=project._test_project_dir,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr

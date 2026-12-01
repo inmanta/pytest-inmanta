@@ -122,15 +122,15 @@ def test_removed_module_is_not_importable(registry, tmp_path) -> None:
 
 def test_path_entry_returns_after_reset(registry, tmp_path) -> None:
     """
-    prune puts a module's entry back at the front of sys.path if something removed it.
+    prune puts a module's entry back on sys.path if something removed it.
     """
     registry.use_project(str(tmp_path / "project"))
     module_dir = create_module(registry, tmp_path / "project", "dynsyspath")
-    sys.path.remove(str(module_dir))
+    sys.path.remove(os.path.realpath(module_dir))
     assert not is_importable("dynsyspath")
 
     registry.prune()
-    assert sys.path[0] == str(module_dir)
+    assert sys.path[-1] == os.path.realpath(module_dir)
     assert is_importable("dynsyspath")
 
 
@@ -219,8 +219,8 @@ def test_module_is_importable_in_subprocess(registry, tmp_path, monkeypatch) -> 
     module_dir = create_module(registry, project1, "dynsubprocess")
     assert is_importable_in_subprocess("dynsubprocess")
     assert os.environ["PYTHONPATH"].split(os.pathsep) == [
-        str(module_dir),
         str(tmp_path / "other"),
+        os.path.realpath(module_dir),
     ]
 
     registry.use_project(str(tmp_path / "project2"))

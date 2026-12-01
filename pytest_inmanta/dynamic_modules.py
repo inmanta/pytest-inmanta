@@ -115,7 +115,8 @@ def v1_to_v2_subdir(name: str, v1_subdir: str) -> str:
 
 class DynamicModules:
     """
-    The dynamic modules of the current test project. One instance serves the whole process.
+    The dynamic modules of the current test project. Keeps the source root of each module on sys.path and PYTHONPATH. One
+    instance serves the whole process.
     """
 
     def __init__(self) -> None:
@@ -175,7 +176,8 @@ class DynamicModules:
     def prune(self) -> None:
         """
         Prepare the dynamic modules for a compile. Drop every dynamic module whose source directory no longer exists, and
-        put the source roots of the other ones back on sys.path and PYTHONPATH if something removed them.
+        put the source roots of the other ones back on sys.path and PYTHONPATH if something removed them. Project.compile
+        calls this before every compile.
 
         Remove the bytecode of the other ones. Python checks cached bytecode only against the size of the source file and
         its modification time, rounded down to the second. A test that rewrites a plugin file in the same second as the
@@ -197,20 +199,25 @@ class DynamicModules:
 
     def _update_paths(self) -> None:
         """
-        Put the source root of every registered module at the front of sys.path and PYTHONPATH, and remove the entries of
-        modules that were dropped. Something that restores sys.path or PYTHONPATH from a snapshot can drop the entries:
-        prune calls this before every compile to put them back.
+        Put the source root of every registered module at the end of sys.path and PYTHONPATH, and remove the entries of
+        modules that were dropped. Something that restores sys.path or PYTHONPATH from a snapshot can drop the entries.
+        prune puts them back, but a compile that doesn't go through Project.compile, such as a compile on a server, sees
+        them as they are at that moment.
+
+        The entries go last so that a file at the root of a module's tree can't shadow another module. The plugin package
+        is found in any position: ``inmanta_plugins`` is a namespace package, made of the ``inmanta_plugins`` directories
+        of every entry.
         """
         entries: list[str] = sorted(self._sources.values())
 
         def update(current: abc.Sequence[str]) -> list[str]:
             return [
-                *entries,
                 *(
                     entry
                     for entry in current
                     if entry not in self._path_entries and entry not in entries
                 ),
+                *entries,
             ]
 
         # Change the list in place: other code may hold a reference to sys.path

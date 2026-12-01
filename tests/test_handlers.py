@@ -35,10 +35,11 @@ def test_dryrun(testdir):
 
 def test_dynamic_modules(testdir):
     """
-    Modules created by the tests, and the unittest module, are loaded as editable V2 modules from their tree in libs/.
+    Modules created by the tests, and the unittest module, are loaded as editable V2 modules from their tree in libs/, also
+    by a compile in another process.
     """
     testdir.copy_example("testhandler")
 
     result = testdir.runpytest("tests/test_dynamic_modules.py")
 
-    result.assert_outcomes(passed=3)
+    result.assert_outcomes(passed=4)
