@@ -2,7 +2,6 @@
 
 ## v5.0.0 - ?
 
-- Fix compatibility with versions of inmanta-core that no longer support V1 modules.
 - Remove the `--install-mode`, `--module-repo` and `--use-module-in-place` options, with the `--install_mode` and `--module_repo` spellings. They only served V1 modules.
 - Warn when the environment variable of a removed option is set.
 - Create the modules of `Project.create_module`, including the `unittest` module, as V2 modules. They are loaded as editable modules from their tree in `libs/`, without installing them in the venv.

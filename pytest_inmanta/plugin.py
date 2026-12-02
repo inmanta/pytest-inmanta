@@ -387,11 +387,7 @@ def ensure_current_module_install(v1_modules_dir: str) -> None:
     mod: module.Module
     path: str
     mod, path = get_module()
-    if not hasattr(module, "ModuleV2") or (
-        # Cores without V1 support have no ModuleV1
-        hasattr(module, "ModuleV1")
-        and isinstance(mod, module.ModuleV1)
-    ):
+    if not hasattr(module, "ModuleV2") or isinstance(mod, module.ModuleV1):
         shutil.copytree(
             path,
             os.path.join(v1_modules_dir, mod.name),
