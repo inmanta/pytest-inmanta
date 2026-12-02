@@ -46,14 +46,11 @@ class ListTestParameter(TestParameter[Sequence[str]]):
 
     .. code-block:: python
 
-        inm_mod_repo = ListTestParameter(
-            argument="--module_repo",
-            environment_variable="INMANTA_MODULE_REPO",
-            usage=(
-                "Location to download modules from."
-                "Can be specified multiple times to add multiple locations"
-            ),
-            default=["https://github.com/inmanta/"],
+        pip_index_url = ListTestParameter(
+            argument="--pip-index-url",
+            environment_variable="PIP_INDEX_URL",
+            usage="Pip index to install dependencies from. Can be specified multiple times to add multiple indexes.",
+            default=[],
             group=param_group,
         )
 
