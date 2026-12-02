@@ -18,21 +18,16 @@ Contact: code@inmanta.com
 
 import pytest
 
-from inmanta import module
-
-if not hasattr(module, "ModuleV1"):
-    pytest.skip(
-        "Skipping V1 module tests for inmanta-core versions without V1 modules.",
-        allow_module_level=True,
-    )
-
 
 def test_module_under_test_v1(testdir: pytest.Testdir) -> None:
     """
-    Make sure that the plugin compiles a V1 module under test, with its plugins.
+    Make sure that the plugin refuses a V1 module under test.
     """
     testdir.copy_example("testmodulev1")
 
     result = testdir.runpytest("tests/test_compile.py")
 
-    result.assert_outcomes(passed=1)
+    result.assert_outcomes(errors=1)
+    result.stdout.fnmatch_lines(
+        ["*is a V1 module. pytest-inmanta only supports V2 modules*"]
+    )
