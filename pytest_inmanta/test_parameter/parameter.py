@@ -18,7 +18,6 @@ Contact: code@inmanta.com
 
 import abc
 import argparse
-import logging
 import os
 import uuid
 from abc import abstractmethod
@@ -34,8 +33,6 @@ try:
     from pytest import Config, OptionGroup, Parser
 except ImportError:
     pass
-
-LOGGER = logging.getLogger(__name__)
 
 
 ParameterType = TypeVar("ParameterType")
@@ -206,7 +203,6 @@ class TestParameter(Generic[ParameterType]):
         default: Optional[Union[ParameterType, DynamicDefault[ParameterType]]] = None,
         key: Optional[str] = None,
         group: Optional[str] = None,
-        legacy_environment_variable: Optional[str] = None,
     ) -> None:
         """
         :param argument: This is the argument that can be passed to the pytest command.
@@ -220,13 +216,11 @@ class TestParameter(Generic[ParameterType]):
             using TestParameterRegistry.test_parameter(<the-key>)
         :param group: A group in which the option should be added.  If None is provided, the
             option isn't part of any group.
-        :param legacy_environment_variable: An options legacy env var that this one replaces.
         """
         self.argument = argument
         self.environment_variable = environment_variable
         self.usage = usage
         self.default = default
-        self.legacy_environment_variable = legacy_environment_variable
         # Track how the value was set when it is being resolved:
         self._value_set_using: Optional[str] = None
 
@@ -301,18 +295,6 @@ class TestParameter(Generic[ParameterType]):
             # A value is set
             self._value_set_using = ValueSetBy.ENV_VARIABLE
             return self.validate(env_var)
-
-        if self.legacy_environment_variable is not None:
-            # If we have a legacy env var, we check if it is set
-            env_var = os.getenv(self.legacy_environment_variable)
-            if env_var is not None:
-                # A value is set
-                LOGGER.warning(
-                    f"The usage of {self.legacy_environment_variable} is deprecated, "
-                    f"use {self.environment_variable} instead"
-                )
-                self._value_set_using = ValueSetBy.ENV_VARIABLE
-                return self.validate(env_var)
 
         default = self.get_default_value(config)
         if default is not None:

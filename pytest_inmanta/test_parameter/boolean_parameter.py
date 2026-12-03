@@ -50,7 +50,6 @@ class BooleanTestParameter(TestParameter[bool]):
         default: Optional[Union[bool, DynamicDefault[bool]]] = False,
         key: Optional[str] = None,
         group: Optional[str] = None,
-        legacy_environment_variable: Optional[str] = None,
     ) -> None:
         super().__init__(
             argument,
@@ -59,7 +58,6 @@ class BooleanTestParameter(TestParameter[bool]):
             default=default,
             key=key,
             group=group,
-            legacy_environment_variable=legacy_environment_variable,
         )
 
     @property

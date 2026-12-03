@@ -63,7 +63,6 @@ pip_pre = OptionalBooleanTestParameter(
 pip_index_url = ListTestParameter(
     argument="--pip-index-url",
     environment_variable="PIP_INDEX_URL",
-    legacy_environment_variable="INMANTA_PIP_INDEX_URL",
     usage=(
         "Pip index to install dependencies from. "
         "Can be specified multiple times to add multiple indexes. "

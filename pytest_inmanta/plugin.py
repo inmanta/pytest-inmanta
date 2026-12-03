@@ -116,6 +116,7 @@ REMOVED_ENVIRONMENT_VARIABLES: typing.Mapping[str, typing.Optional[str]] = {
     "INMANTA_MODULE_REPO": "Use --pip-index-url or PIP_INDEX_URL to set the package indexes.",
     "INMANTA_INSTALL_MODE": "Use --pip-pre or PIP_PRE to allow pre-releases.",
     "INMANTA_USE_MODULE_IN_PLACE": None,
+    "INMANTA_PIP_INDEX_URL": "Use --pip-index-url or PIP_INDEX_URL to set the package indexes.",
     "INMANTA_TEST_NO_LOAD_PLUGINS": "Use --no-load-plugins or INMANTA_NO_LOAD_PLUGINS=true to not load plugins.",
 }
 

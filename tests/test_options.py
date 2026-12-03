@@ -68,6 +68,21 @@ def test_removed_no_load_plugins_option(testdir, monkeypatch):
     ) in result.stdout.str()
 
 
+def test_removed_pip_index_url_environment_variable(testdir, monkeypatch):
+    """
+    INMANTA_PIP_INDEX_URL is ignored with a warning that points to PIP_INDEX_URL.
+    """
+    testdir.copy_example("testmodulev2")
+    monkeypatch.setenv("INMANTA_PIP_INDEX_URL", "https://example.com/simple")
+
+    result = testdir.runpytest("--collect-only")
+
+    assert (
+        "The INMANTA_PIP_INDEX_URL environment variable is set, but pytest-inmanta ignores it."
+        " Use --pip-index-url or PIP_INDEX_URL to set the package indexes."
+    ) in result.stdout.str()
+
+
 def test_not_existing_venv_option(testdir, tmpdir):
     testdir.copy_example("testmodule")
     venv_path = os.path.join(tmpdir, str(uuid.uuid4()))

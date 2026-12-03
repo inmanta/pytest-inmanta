@@ -72,7 +72,6 @@ class PathTestParameter(TestParameter[Path]):
         group: Optional[str] = None,
         is_file: Optional[bool] = None,
         exists: Optional[bool] = None,
-        legacy_environment_variable: Optional[str] = None,
     ) -> None:
         self.is_file = is_file
         self.exists = exists if is_file is None else True
@@ -83,7 +82,6 @@ class PathTestParameter(TestParameter[Path]):
             default=default,
             key=key,
             group=group,
-            legacy_environment_variable=legacy_environment_variable,
         )
 
     def validate(self, raw_value: object) -> Path:
