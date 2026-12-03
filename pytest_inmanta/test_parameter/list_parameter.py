@@ -65,7 +65,6 @@ class ListTestParameter(TestParameter[Sequence[str]]):
         default: Optional[Union[Sequence[str], DynamicDefault[Sequence[str]]]] = None,
         key: Optional[str] = None,
         group: Optional[str] = None,
-        legacy: Optional["ListTestParameter"] = None,
         legacy_environment_variable: Optional[str] = None,
     ) -> None:
         super().__init__(
@@ -75,7 +74,6 @@ class ListTestParameter(TestParameter[Sequence[str]]):
             default=default,
             key=key,
             group=group,
-            legacy=legacy,
             legacy_environment_variable=legacy_environment_variable,
         )
 

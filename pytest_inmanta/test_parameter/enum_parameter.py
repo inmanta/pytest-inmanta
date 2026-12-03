@@ -56,7 +56,6 @@ class EnumTestParameter(TestParameter[E]):
         default: Optional[Union[E, DynamicDefault[E]]] = None,
         key: Optional[str] = None,
         group: Optional[str] = None,
-        legacy: Optional["EnumTestParameter[E]"] = None,
         legacy_environment_variable: Optional[str] = None,
     ) -> None:
         self.enum = enum
@@ -67,7 +66,6 @@ class EnumTestParameter(TestParameter[E]):
             default=default,
             key=key,
             group=group,
-            legacy=legacy,
             legacy_environment_variable=legacy_environment_variable,
         )
 

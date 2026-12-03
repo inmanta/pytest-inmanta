@@ -70,7 +70,6 @@ class PathTestParameter(TestParameter[Path]):
         default: Optional[Union[Path, DynamicDefault[Path]]] = None,
         key: Optional[str] = None,
         group: Optional[str] = None,
-        legacy: Optional["PathTestParameter"] = None,
         is_file: Optional[bool] = None,
         exists: Optional[bool] = None,
         legacy_environment_variable: Optional[str] = None,
@@ -84,7 +83,6 @@ class PathTestParameter(TestParameter[Path]):
             default=default,
             key=key,
             group=group,
-            legacy=legacy,
             legacy_environment_variable=legacy_environment_variable,
         )
 

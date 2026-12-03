@@ -51,6 +51,23 @@ def test_removed_option_environment_variable_warning_without_hint(testdir, monke
     )
 
 
+def test_removed_no_load_plugins_option(testdir, monkeypatch):
+    """
+    The --no_load_plugins option is rejected, and its environment variable is ignored with a warning.
+    """
+    testdir.copy_example("testmodulev2")
+
+    result = testdir.runpytest("--collect-only", "--no_load_plugins")
+    assert "unrecognized arguments: --no_load_plugins" in result.stderr.str()
+
+    monkeypatch.setenv("INMANTA_TEST_NO_LOAD_PLUGINS", "true")
+    result = testdir.runpytest("--collect-only")
+    assert (
+        "The INMANTA_TEST_NO_LOAD_PLUGINS environment variable is set, but pytest-inmanta ignores it."
+        " Use --no-load-plugins or INMANTA_NO_LOAD_PLUGINS=true to not load plugins."
+    ) in result.stdout.str()
+
+
 def test_not_existing_venv_option(testdir, tmpdir):
     testdir.copy_example("testmodule")
     venv_path = os.path.join(tmpdir, str(uuid.uuid4()))

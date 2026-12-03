@@ -76,7 +76,6 @@ pytest_inmanta/test_parameter/parameter.py:0: error: Incompatible types in assig
 pytest_inmanta/test_parameter/parameter.py:0: error: Incompatible types in assignment (expression has type "ValueSetBy", variable has type "str | None")  [assignment]
 pytest_inmanta/test_parameter/parameter.py:0: error: Incompatible types in assignment (expression has type "ValueSetBy", variable has type "str | None")  [assignment]
 pytest_inmanta/test_parameter/parameter.py:0: error: Incompatible types in assignment (expression has type "ValueSetBy", variable has type "str | None")  [assignment]
-pytest_inmanta/test_parameter/parameter.py:0: error: Incompatible types in assignment (expression has type "ValueSetBy", variable has type "str | None")  [assignment]
 pytest_inmanta/test_parameter/parameter.py:0: note: See https://typing.readthedocs.io/en/latest/spec/enums.html#defining-members
 pytest_inmanta/test_parameter/parameter.py:0: note: See https://typing.readthedocs.io/en/latest/spec/enums.html#defining-members
 pytest_inmanta/test_parameter/parameter.py:0: note: See https://typing.readthedocs.io/en/latest/spec/enums.html#defining-members

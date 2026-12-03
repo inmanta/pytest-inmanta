@@ -16,26 +16,14 @@ limitations under the License.
 Contact: code@inmanta.com
 """
 
-import os
-
 from pytest_inmanta.test_parameter import (
     BooleanTestParameter,
     ListTestParameter,
-    ParameterNotSetException,
     PathTestParameter,
 )
 from pytest_inmanta.test_parameter.optional_boolean_parameter import (
     OptionalBooleanTestParameter,
 )
-
-try:
-    """
-    Those classes are only used in type annotation, but the import doesn't work
-    in python 3.6.  So we simply catch the error and ignore it.
-    """
-    from pytest import Config
-except ImportError:
-    pass
 
 param_group = "pytest-inmanta"
 
@@ -96,46 +84,6 @@ pip_use_system_config = BooleanTestParameter(
 )
 
 
-# This is the legacy no load plugins option
-# TODO remove this in next major version bump
-class _LegacyBooleanTestParameter(BooleanTestParameter):
-    def resolve(self, config: "Config") -> bool:
-        """
-        The legacy option for --no-load-plugins requires some more treatment than the other
-        as the behavior when the env variable is set is different.  Any non-empty string set
-        in env variable means that the option is set, and we should not load the plugins.
-
-        This helper function comes to overwrite the resolve method in the legacy option.
-        """
-        option = config.getoption(self.argument, default=None)
-        if option is not None:
-            # A value is set, and it is not the default one
-            return self.validate(option)
-
-        if os.getenv(self.environment_variable):
-            return True
-
-        raise ParameterNotSetException(self)
-
-
-# This is the legacy no load plugins option
-# TODO remove this in next major version bump
-inm_no_load_plugins_legacy = _LegacyBooleanTestParameter(
-    argument="--no_load_plugins",
-    environment_variable="INMANTA_TEST_NO_LOAD_PLUGINS",
-    usage=(
-        "Don't load plugins in the Project class. Overrides INMANTA_TEST_NO_LOAD_PLUGINS."
-        "The value of INMANTA_TEST_NO_LOAD_PLUGINS environment variable has to be a non-empty string to not load plugins."
-        "When not using this option during the testing of plugins with the `project.get_plugin_function` method, "
-        "it's possible that the module's `plugin/__init__.py` is loaded multiple times, "
-        "which can cause issues when it has side effects, as they are executed multiple times as well."
-    ),
-)
-
-# This option behaves slightly differently than --no_load_plugins
-# If the environment variable is set, we check here that the value is the string "True"
-# The former option accepts any non-empty string
-# This is why the env var and the option names have been changed
 inm_no_load_plugins = BooleanTestParameter(
     argument="--no-load-plugins",
     environment_variable="INMANTA_NO_LOAD_PLUGINS",
@@ -145,5 +93,4 @@ inm_no_load_plugins = BooleanTestParameter(
         "it's possible that the module's `plugin/__init__.py` is loaded multiple times, "
         "which can cause issues when it has side effects, as they are executed multiple times as well."
     ),
-    legacy=inm_no_load_plugins_legacy,
 )
