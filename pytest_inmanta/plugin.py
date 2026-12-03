@@ -138,6 +138,14 @@ def get_module() -> typing.Tuple[module.Module, str]:
     """
 
     def find_module(path: str) -> typing.Optional[typing.Tuple[module.Module, str]]:
+        # Checked on the files rather than with core, because cores without V1 support don't recognize a V1 module
+        if os.path.isfile(os.path.join(path, "module.yml")) and not os.path.isfile(
+            os.path.join(path, "setup.cfg")
+        ):
+            raise Exception(
+                f"The module being tested, at {path}, is a V1 module. pytest-inmanta only supports V2 modules: convert it"
+                " with `inmanta module v1tov2`, or use pytest-inmanta<5."
+            )
         mod: typing.Optional[module.Module] = module.Module.from_path(path)
         if mod is not None:
             return mod, path
@@ -330,7 +338,7 @@ def project_factory(
     with open(os.path.join(project_dir, "project.yml"), "w+") as fd:
         yaml.safe_dump(project_metadata.model_dump(mode="json"), fd)
 
-    ensure_current_module_install(os.path.join(project_dir, "libs"))
+    ensure_current_module_install()
 
     def create_project(**kwargs: object):
         load_plugins = not inm_no_load_plugins.resolve(request.config)
@@ -378,35 +386,28 @@ def project_factory(
     sys.path = _sys_path
 
 
-def ensure_current_module_install(v1_modules_dir: str) -> None:
+def ensure_current_module_install() -> None:
     """
-    Ensures that the current module is installed: if it is a v1 module, adds it to the modules path, otherwise verifies that it
-    has been installed.
+    Verify that the module being tested is installed in the current Python environment, and warn when it isn't an editable
+    install.
+
+    :raises Exception: The module being tested is a V1 module, or it isn't installed.
     """
-    # copy the current module in
     mod: module.Module
-    path: str
-    mod, path = get_module()
-    if not hasattr(module, "ModuleV2") or isinstance(mod, module.ModuleV1):
-        shutil.copytree(
-            path,
-            os.path.join(v1_modules_dir, mod.name),
-            ignore=shutil.ignore_patterns("__pycache__"),
+    mod, _ = get_module()
+    installed: typing.Optional[module.ModuleV2] = module.ModuleV2Source(
+        urls=[]
+    ).get_installed_module(None, mod.name)
+    if installed is None:
+        raise Exception(
+            "The module being tested is not installed in the current Python environment. Please install it with"
+            " `pip install -e .` before running the tests."
         )
-    else:
-        installed: typing.Optional[module.ModuleV2] = module.ModuleV2Source(
-            urls=[]
-        ).get_installed_module(None, mod.name)
-        if installed is None:
-            raise Exception(
-                "The module being tested is not installed in the current Python environment. Please install it with"
-                " `pip install -e .` before running the tests."
-            )
-        if not installed.is_editable():
-            LOGGER.warning(
-                "The module being tested is not installed in editable mode. As a result the tests will not pick up any changes"
-                " to the local source files. To install it in editable mode, run `pip install -e .`."
-            )
+    if not installed.is_editable():
+        LOGGER.warning(
+            "The module being tested is not installed in editable mode. As a result the tests will not pick up any changes"
+            " to the local source files. To install it in editable mode, run `pip install -e .`."
+        )
 
 
 class MockProcess(object):

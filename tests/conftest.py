@@ -21,14 +21,14 @@ import os
 import subprocess
 import sys
 import tempfile
+from collections.abc import Callable, Iterator
 from pathlib import Path
-from typing import Iterator, Optional
+from typing import Optional
 
 import pytest
 
 import pytest_inmanta.plugin
 from inmanta import env, loader, plugins
-from inmanta.loader import PluginModuleFinder
 
 # be careful not to import any core>=6 objects directly
 from pytest_inmanta.core import SUPPORTS_MODULES_V2
@@ -89,10 +89,30 @@ def deactive_venv():
     # stay compatible with older versions of core: don't call the function if it doesn't exist
     if hasattr(env, "mock_process_env"):
         env.mock_process_env(python_path=sys.executable)
-    if hasattr(PluginModuleFinder, "reset"):
-        PluginModuleFinder.reset()
     plugins.PluginMeta.clear()
     loader.unload_inmanta_plugins()
+
+
+@pytest.fixture
+def copy_example_module(
+    testdir: pytest.Testdir, deactive_venv: None, monkeypatch: pytest.MonkeyPatch
+) -> Callable[[str], None]:
+    """
+    Returns a function that copies the V2 module in the given directory of examples/ into the test directory and makes it
+    the module under test, without installing it. The copy is served as an editable module for the rest of the test.
+
+    Use this fixture for tests of what the plugin does with the module under test: compile, deploy, plugin state, ...
+    Install the module with pip instead for tests of how the plugin handles the installation of the module under test, such
+    as the warning for a module that is not installed in editable mode. See test_basic_example_v2.py.
+    """
+
+    def copy(example: str) -> None:
+        testdir.copy_example(example)
+        # The root of the copy on sys.path makes its plugin package importable, as with an editable install. monkeypatch
+        # removes it after the test.
+        monkeypatch.syspath_prepend(str(testdir.tmpdir))
+
+    return copy
 
 
 @pytest.fixture
