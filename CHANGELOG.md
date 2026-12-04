@@ -3,7 +3,8 @@
 ## v5.0.0 - ?
 
 - Remove the `--install-mode`, `--module-repo` and `--use-module-in-place` options, with the `--install_mode` and `--module_repo` spellings. They only served V1 modules.
-- Remove the `--no_load_plugins` option, replaced by `--no-load-plugins`, and the `INMANTA_PIP_INDEX_URL` environment variable, replaced by `PIP_INDEX_URL`.
+- Remove the `--no_load_plugins` option and the `INMANTA_TEST_NO_LOAD_PLUGINS` environment variable, replaced by `--no-load-plugins` and `INMANTA_NO_LOAD_PLUGINS`.
+- Remove the `INMANTA_PIP_INDEX_URL` environment variable, replaced by `PIP_INDEX_URL`.
 - Warn when the environment variable of a removed option is set.
 - Fix compatibility with versions of inmanta-core that no longer support V1 modules.
 - Drop support for testing V1 modules. A test session for a V1 module fails with an error.

@@ -112,6 +112,13 @@ ListTestParameter(
     key="new_list",
     legacy_environment_variable="OLD_LIST",
 )
+BooleanTestParameter(
+    argument="--other-flag",
+    environment_variable="OTHER_FLAG",
+    usage="Other flag.",
+    key="other_flag",
+    legacy_environment_variable="OLD_OTHER_FLAG",
+)
 """)
     testdir.makepyfile("""
 from pytest_inmanta import test_parameter
@@ -121,11 +128,15 @@ def test_values(request, caplog):
     registry = test_parameter.TestParameterRegistry
     assert registry.test_parameter("new_flag").resolve(request.config) is True
     assert registry.test_parameter("new_list").resolve(request.config) == ["a", "b"]
+    assert registry.test_parameter("other_flag").resolve(request.config) is True
     assert "The usage of --old_flag is deprecated, use --new-flag instead" in caplog.messages
     assert "The usage of OLD_LIST is deprecated, use NEW_LIST instead" in caplog.messages
+    assert "The usage of OLD_OTHER_FLAG is deprecated, use OTHER_FLAG instead" in caplog.messages
 """)
     monkeypatch.setenv("OLD_LIST", "a b")
+    monkeypatch.setenv("OLD_OTHER_FLAG", "true")
 
-    result = testdir.runpytest("--old_flag")
+    # In a subprocess, because the options defined in the conftest stay registered for the rest of the process
+    result = testdir.runpytest_subprocess("--old_flag")
 
     result.assert_outcomes(passed=1)
