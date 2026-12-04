@@ -3,6 +3,8 @@
 ## v5.0.0 - ?
 
 - Remove the `--install-mode`, `--module-repo` and `--use-module-in-place` options, with the `--install_mode` and `--module_repo` spellings. They only served V1 modules.
+- Remove the `--no_load_plugins` option and the `INMANTA_TEST_NO_LOAD_PLUGINS` environment variable, replaced by `--no-load-plugins` and `INMANTA_NO_LOAD_PLUGINS`.
+- Remove the `INMANTA_PIP_INDEX_URL` environment variable, replaced by `PIP_INDEX_URL`.
 - Warn when the environment variable of a removed option is set.
 - Fix compatibility with versions of inmanta-core that no longer support V1 modules.
 - Drop support for testing V1 modules. A test session for a V1 module fails with an error.
@@ -12,6 +14,8 @@
 
 - Convert a V1 module to a V2 module with `inmanta module v1tov2` before testing it with this version, or keep using `pytest-inmanta<5` for it.
 - Remove `--install-mode`, `--module-repo`, `--use-module-in-place`, `INMANTA_INSTALL_MODE`, `INMANTA_MODULE_REPO` and `INMANTA_USE_MODULE_IN_PLACE` from your test setup: the options are rejected and the environment variables are ignored, with a warning. Use `--pip-pre` to allow pre-releases and `--pip-index-url` to set package indexes.
+- Replace `--no_load_plugins` with `--no-load-plugins`, and `INMANTA_TEST_NO_LOAD_PLUGINS` with `INMANTA_NO_LOAD_PLUGINS=true`: the old option is rejected and the old environment variable is ignored, with a warning.
+- Replace `INMANTA_PIP_INDEX_URL` with `PIP_INDEX_URL`: the old environment variable is ignored, with a warning.
 - A test that writes into the tree of a dynamic module directly must use the V2 layout: the plugins of module `<name>` live in `libs/<name>/inmanta_plugins/<name>/` instead of `libs/<name>/plugins/`. `Project.add_mock_file("plugins", ...)` maps to the new location.
 - A dynamic module can't take the name of a module installed in the venv.
 

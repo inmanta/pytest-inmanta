@@ -97,7 +97,7 @@ class TestParameterRegistry:
             # False depending on the action and whether the flag is set or not, this makes it impossible to use
             # environment variables for the option.
             default=None,
-            # Legacy options (e.g. --no_load_plugins) share their dest with their replacement (e.g. --no-load-plugins),
+            # A legacy option can share its dest with its replacement (e.g. --some_option and --some-option),
             # pytest>=9.2 only allows this when the dest is passed explicitly.
             dest=test_parameter.argument.lstrip("-").replace("-", "_"),
         )
