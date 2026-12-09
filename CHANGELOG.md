@@ -9,6 +9,7 @@
 - Fix compatibility with versions of inmanta-core that no longer support V1 modules.
 - Drop support for testing V1 modules. A test session for a V1 module fails with an error.
 - Create the modules of `Project.create_module`, including the `unittest` module, as V2 modules. They are loaded as editable modules from their tree in `libs/`, without installing them in the venv.
+- Use `inmanta.util.to_json` when inmanta-core has it, inmanta-core 21 deprecates `json_encode`.
 
 ### Updating
 

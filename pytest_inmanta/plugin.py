@@ -40,7 +40,7 @@ import yaml
 from tornado import ioloop
 
 import inmanta.ast
-from inmanta import compiler, config, const, module, plugins, protocol
+from inmanta import compiler, config, const, module, plugins, protocol, util
 from inmanta.agent import cache
 from inmanta.agent import config as inmanta_config
 from inmanta.agent import handler
@@ -95,6 +95,16 @@ try:
     from pytest import CaptureFixture, Parser
 except ImportError:
     pass
+
+
+def json_encode(value: object) -> str:
+    """Encode a value as json, the way the inmanta-core API does."""
+    to_json = getattr(util, "to_json", None)
+    if to_json is not None:
+        return to_json(value).decode()
+    # inmanta-core without util.to_json
+    return getattr(protocol, "json_encode")(value)
+
 
 # This global is a duplicate of pytest_inmanta.test_parameter.path_parameter.CURDIR
 # We duplicate it instead of importing it to avoid potential import loop
@@ -655,7 +665,7 @@ def get_resources_matching(
 
 def check_serialization(resource: Resource) -> Resource:
     """Check if the resource is serializable"""
-    serialized = json.loads(protocol.json_encode(resource.serialize()))
+    serialized = json.loads(json_encode(resource.serialize()))
     return Resource.deserialize(serialized)
 
 
@@ -989,7 +999,7 @@ class Project:
 
     def finalize_context(self, ctx: handler.HandlerContext) -> None:
         # ensure logs can be serialized
-        protocol.json_encode({"message": ctx.logs})
+        json_encode({"message": ctx.logs})
 
     def get_resource(
         self, resource_type: str, strict_mode: bool = False, **filter_args: object
@@ -1387,7 +1397,7 @@ class Project:
         new_resources = {}
         for resource_id, resource in resources.items():
             new_resource = inmanta.resources.Resource.deserialize(
-                json.loads(inmanta.protocol.common.json_encode(resource.serialize()))
+                json.loads(json_encode(resource.serialize()))
             )
             new_resource.model = resource.model
             new_resources[resource_id] = new_resource
