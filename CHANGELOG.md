@@ -1,5 +1,8 @@
 # Changelog
 
+## v5.0.1 - ?
+
+
 ## v5.0.0 - 2026-12-10
 
 - Remove the `--install-mode`, `--module-repo` and `--use-module-in-place` options, with the `--install_mode` and `--module_repo` spellings. They only served V1 modules.
