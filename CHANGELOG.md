@@ -1,6 +1,6 @@
 # Changelog
 
-## v5.0.0 - ?
+## v5.0.0 - 2026-12-10
 
 - Remove the `--install-mode`, `--module-repo` and `--use-module-in-place` options, with the `--install_mode` and `--module_repo` spellings. They only served V1 modules.
 - Remove the `--no_load_plugins` option and the `INMANTA_TEST_NO_LOAD_PLUGINS` environment variable, replaced by `--no-load-plugins` and `INMANTA_NO_LOAD_PLUGINS`.
