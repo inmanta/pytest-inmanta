@@ -2,7 +2,6 @@
 
 ## v5.0.1 - ?
 
-- The test project's `project.yml` no longer sets `modulepath`, which inmanta-core 21 removes.
 
 ## v5.0.0 - 2026-12-10
 
