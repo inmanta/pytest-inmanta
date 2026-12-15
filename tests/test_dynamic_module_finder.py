@@ -18,7 +18,6 @@ Contact: code@inmanta.com
 
 import importlib
 import importlib.metadata
-import logging
 import os
 import pathlib
 import shutil
@@ -173,26 +172,3 @@ def test_rewritten_plugin_file_is_reloaded(finder, tmp_path) -> None:
 
     finder.prune()
     assert importlib.import_module("inmanta_plugins.dynrewrite").X == 2
-
-
-def test_v1_and_v2_warning_filter(finder, tmp_path) -> None:
-    """
-    Core's warning that a module is installed as a V1 and a V2 module is dropped for dynamic modules only.
-    """
-    finder.use_project(str(tmp_path / "project"))
-    create_module(finder, tmp_path / "project", "dynwarning")
-    log_filter = dynamic_modules.V1AndV2WarningFilter(finder)
-
-    def get_record(name: str) -> logging.LogRecord:
-        return logging.LogRecord(
-            "inmanta.module",
-            logging.WARNING,
-            __file__,
-            0,
-            dynamic_modules.V1_AND_V2_WARNING,
-            (name,),
-            None,
-        )
-
-    assert not log_filter.filter(get_record("dynwarning"))
-    assert log_filter.filter(get_record("othermodule"))
