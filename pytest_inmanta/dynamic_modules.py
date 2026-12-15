@@ -24,6 +24,8 @@ levels up from the package's ``__init__.py``, next to ``setup.cfg``, and reads t
 written into the venv, so there is nothing to clean up and test runs that share a venv don't see each other's modules.
 
 A module is dropped when the test project changes or its source directory is removed.
+
+The trees live in the project's ``libs/`` directory.
 """
 
 import importlib.abc
