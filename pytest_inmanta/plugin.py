@@ -311,7 +311,6 @@ def project_metadata(request: pytest.FixtureRequest) -> module.ProjectMetadata:
     return module.ProjectMetadata(
         name="testcase",
         description="Project for testcase",
-        modulepath=["libs"],
         downloadpath="libs",
         pip=pip_config,
     )
