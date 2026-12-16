@@ -172,3 +172,16 @@ def test_rewritten_plugin_file_is_reloaded(finder, tmp_path) -> None:
 
     finder.prune()
     assert importlib.import_module("inmanta_plugins.dynrewrite").X == 2
+
+
+def test_is_dynamic(finder, tmp_path) -> None:
+    """
+    A module is dynamic while it is registered with the finder for the current test project.
+    """
+    finder.use_project(str(tmp_path / "project"))
+    create_module(finder, tmp_path / "project", "dynisdynamic")
+    assert finder.is_dynamic("dynisdynamic")
+    assert not finder.is_dynamic("othermodule")
+
+    finder.use_project(str(tmp_path / "otherproject"))
+    assert not finder.is_dynamic("dynisdynamic")

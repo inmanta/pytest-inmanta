@@ -165,6 +165,14 @@ class DynamicModuleFinder(importlib.abc.MetaPathFinder):
             if not source_dir.startswith(project_dir + os.sep):
                 del self._sources[name]
 
+    def is_dynamic(self, name: str) -> bool:
+        """
+        Whether a dynamic module is registered under this name.
+
+        :param name: The name of a module.
+        """
+        return name in self._sources
+
     def prune(self) -> None:
         """
         Prepare the dynamic modules for a compile. Drop every dynamic module whose source directory no longer exists.
