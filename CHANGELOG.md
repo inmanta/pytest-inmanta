@@ -3,6 +3,7 @@
 ## v5.0.1 - ?
 
 - No longer pass the `strict_deps_check` and `urls` parameters that inmanta-core deprecates.
+- No longer pass the ignored `push` and `agent_trigger_method` arguments to the `release_version` API method.
 
 
 ## v5.0.0 - 2026-12-10

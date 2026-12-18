@@ -1410,18 +1410,17 @@ class Project:
         self._stderr = captured.err
 
     def deploy_latest_version(self, full_deploy: bool = False) -> None:
-        """Release and push the latest version to the server (uses the current configuration, either with a fixture or
+        """Release the latest version on the server (uses the current configuration, either with a fixture or
         set by the test.
+
+        :param full_deploy: Ignored, the server decides what to deploy.
         """
         if self.version is None:
             raise Exception("Run project.compile first")
         conn = protocol.SyncClient("compiler")
         LOGGER.info("Triggering deploy for version %d" % self.version)
         tid = cfg_env.get()
-        agent_trigger_method = const.AgentTriggerMethod.get_agent_trigger_method(
-            full_deploy
-        )
-        conn.release_version(tid, self.version, True, agent_trigger_method)
+        conn.release_version(tid, self.version)
 
     def get_last_context(self) -> typing.Optional[HandlerContext]:
         return self.ctx
