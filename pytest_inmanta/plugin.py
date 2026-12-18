@@ -406,9 +406,9 @@ def ensure_current_module_install() -> None:
     """
     mod: module.Module
     mod, _ = get_module()
-    installed: typing.Optional[module.ModuleV2] = module.ModuleV2Source(
-        urls=[]
-    ).get_installed_module(None, mod.name)
+    installed: typing.Optional[module.ModuleV2] = (
+        module.ModuleV2Source().get_installed_module(None, mod.name)
+    )
     if installed is None:
         raise Exception(
             "The module being tested is not installed in the current Python environment. Please install it with"
@@ -925,9 +925,6 @@ class Project:
             if "venv_path" in signature_init.parameters.keys()
             else {}
         )
-
-        if "strict_deps_check" in signature_init.parameters.keys():
-            extra_kwargs_init["strict_deps_check"] = False
 
         test_project = module.Project(
             self._test_project_dir,
