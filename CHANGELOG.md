@@ -2,6 +2,8 @@
 
 ## v5.0.1 - ?
 
+- No longer pass the `strict_deps_check` and `urls` parameters that inmanta-core deprecates.
+
 
 ## v5.0.0 - 2026-12-10
 
