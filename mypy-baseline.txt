@@ -41,7 +41,6 @@ pytest_inmanta/plugin.py:0: error: Incompatible default for argument "expected_s
 pytest_inmanta/plugin.py:0: error: Incompatible return value type (got "Callable[..., ClientCall[BaseModel | UUID | bool | int | float | <6 more items> | None]] | Any", expected "list[object]")  [return-value]
 pytest_inmanta/plugin.py:0: error: Incompatible return value type (got "HandlerAPI[Any]", expected "ResourceHandler[Any]")  [return-value]
 pytest_inmanta/plugin.py:0: error: Incompatible types in assignment (expression has type "MockClient", variable has type "Client | None")  [assignment]
-pytest_inmanta/plugin.py:0: error: Incompatible types in assignment (expression has type "bool", target has type "str")  [assignment]
 pytest_inmanta/plugin.py:0: error: Incompatible types in assignment (expression has type "type[LegacyProjectLoader]", variable has type "type[ProjectLoader]")  [assignment]
 pytest_inmanta/plugin.py:0: error: Item "None" of "CaptureFixture[Any] | None" has no attribute "readouterr"  [union-attr]
 pytest_inmanta/plugin.py:0: error: Item "None" of "CaptureFixture[Any] | None" has no attribute "readouterr"  [union-attr]
