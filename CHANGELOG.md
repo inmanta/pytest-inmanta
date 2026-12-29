@@ -2,6 +2,7 @@
 
 ## v5.0.1 - ?
 
+- Declare `Apache-2.0` as an SPDX license expression in the package metadata.
 - No longer pass the `strict_deps_check` and `urls` parameters that inmanta-core deprecates.
 - No longer pass the ignored `push` and `agent_trigger_method` arguments to the `release_version` API method.
 
